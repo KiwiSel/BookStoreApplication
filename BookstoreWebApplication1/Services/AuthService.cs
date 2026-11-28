@@ -11,7 +11,7 @@ namespace BookstoreWebApplication1.Services;
 
 public interface IAuthService
 {
-    Task<bool> login(LoginDTO request);
+    Task<string?> login(LoginDTO request);
 }
 
 public class AuthService : IAuthService
@@ -27,12 +27,12 @@ public class AuthService : IAuthService
         _tokenService = tokenService;
     }
 
-    public async Task<bool> login(LoginDTO request) {
+    public async Task<string?> login(LoginDTO request) {
         var user = await _db.Users
             .FirstOrDefaultAsync(u => u.Email == request.Email);
 
         if (user == null)
-            return false;
+            return null;
 
         var result = _passwordHasher.VerifyHashedPassword(
             user,
@@ -41,10 +41,10 @@ public class AuthService : IAuthService
         );
 
         if (result == PasswordVerificationResult.Failed)
-            return false;
+            return null;
 
         var token = _tokenService.GenerateToken(user);
 
-        return true;
+        return token;
     }
 }

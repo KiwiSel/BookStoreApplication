@@ -4,6 +4,8 @@ using BookstoreWebApplication1.Models;
 using BookstoreWebApplication1.Data;
 using BookstoreWebApplication1.DTOs;
 using BookstoreWebApplication1.Services;
+using Microsoft.AspNetCore.Authorization;
+
 
 namespace BookstoreWebApplication1.Controllers
 {
@@ -32,6 +34,7 @@ namespace BookstoreWebApplication1.Controllers
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Book>> CreateBook(Book book) {
         var result = await _bookService.CreateBook(book);
         if (result == Enums.ServiceError.None) return Created();
@@ -39,6 +42,7 @@ namespace BookstoreWebApplication1.Controllers
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Book>> DeleteBook(int id)
         {
             if (!await _bookService.DeleteBook(id)) return NotFound();
@@ -46,6 +50,7 @@ namespace BookstoreWebApplication1.Controllers
         }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Book>> PutBook(int id, BookDTO inputBook)
     {
         var result = await _bookService.UpdateBook(id, inputBook);

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using BookstoreWebApplication1.Models;
 using BookstoreWebApplication1.Services;
 using BookstoreWebApplication1.Data;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using BookstoreWebApplication1.DTOs;
 
 namespace BookstoreWebApplication1.Controllers;
@@ -24,13 +26,24 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDTO request)
     {
-        bool successful = await _authService.login(request);
-        if (successful)
+        string token = await _authService.login(request);
+        if (token == null)
         {
             
-            return Ok();
+            return BadRequest();
         }
-        return BadRequest();
+        return Ok(new { token });
 
+    }
+
+    [HttpGet("test-auth")]
+    [Authorize]
+    public IActionResult TestAuth()
+    {
+        return Ok(new
+        {
+            UserId = User.FindFirstValue(ClaimTypes.NameIdentifier),
+            Role = User.FindFirstValue(ClaimTypes.Role)
+        });
     }
 }

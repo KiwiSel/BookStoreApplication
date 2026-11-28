@@ -5,6 +5,8 @@ using BookstoreWebApplication1.Data;
 using BookstoreWebApplication1.DTOs;
 using BookstoreWebApplication1.Services;
 using BookstoreWebApplication1.Enums;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace BookstoreWebApplication1.Controllers
 {
@@ -28,8 +30,13 @@ namespace BookstoreWebApplication1.Controllers
         }
 
     [HttpGet("{id}")]
+    [Authorize]
     public async Task<ActionResult<Order>> GetOrder(int id) {
-        var order = await _orderService.GetOrder(id);
+
+        var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+        bool isAdmin = User.IsInRole("Admin");
+
+        var order = await _orderService.GetOrder(id, userId, isAdmin);
         if (order is null) return NotFound();
         return Ok(order);
     }

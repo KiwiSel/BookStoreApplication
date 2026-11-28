@@ -4,6 +4,7 @@ using BookstoreWebApplication1.Models;
 using BookstoreWebApplication1.DTOs;
 using BookstoreWebApplication1.Services;
 using BookstoreWebApplication1.Enums;
+using Microsoft.AspNetCore.Authorization;
 
 namespace BookstoreWebApplication1.Controllers
 {
@@ -18,6 +19,7 @@ namespace BookstoreWebApplication1.Controllers
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<IEnumerable<User>>> GetAllUsers()
     {
         return Ok(await _userService.GetAllUsers());

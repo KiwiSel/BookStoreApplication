@@ -8,7 +8,7 @@ using BookstoreWebApplication1.Enums;
 namespace BookstoreWebApplication1.Services;
 public interface IOrderService
 {
-    Task<Order?> GetOrder(int orderId);
+    Task<Order?> GetOrder(int orderId, int userId, bool isAdmin);
     Task<IEnumerable<Order>> GetAllOrders(int? userId);
     Task<ServiceError> UpdateOrder(int orderId, OrderDTO inputOrder);
     Task<bool> DeleteOrder(int orderId);
@@ -23,9 +23,10 @@ public class OrderService : IOrderService
         _db = db;
     }
 
-    public async Task<Order?> GetOrder(int orderId)
+    public async Task<Order?> GetOrder(int orderId, int userId, bool isAdmin)
     {
-        var order = await _db.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderId);
+        var order = await _db.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync
+            (o => o.Id == orderId && (o.UserId == userId || isAdmin)); //order either belongs to user or is being fetched by admin
         return order;
     }
 
