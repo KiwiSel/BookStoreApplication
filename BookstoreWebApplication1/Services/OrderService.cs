@@ -12,7 +12,7 @@ public interface IOrderService
     Task<IEnumerable<Order>> GetAllOrders(int? userId);
     Task<ServiceError> UpdateOrder(int orderId, OrderDTO inputOrder);
     Task<bool> DeleteOrder(int orderId);
-    Task<ServiceError> CreateOrder(int basketId);
+    Task<ServiceError> CreateOrder(int basketId, int userId);
 }
 
 public class OrderService : IOrderService
@@ -62,11 +62,11 @@ public class OrderService : IOrderService
         return false;
     }
 
-    public async Task<ServiceError> CreateOrder(int basketId)
+    public async Task<ServiceError> CreateOrder(int basketId, int userId)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync();
 
-        var basket = await _db.Baskets.Include(b => b.BasketItems).SingleOrDefaultAsync(b => b.Id == basketId);
+        var basket = await _db.Baskets.Include(b => b.BasketItems).SingleOrDefaultAsync(b => b.Id == basketId && b.UserId == userId); //users can only order from their own basket
         if (basket == null) return ServiceError.BasketNotFound;
         if (basket.BasketItems == null || !basket.BasketItems.Any()) return ServiceError.EmptyBasket;
 

@@ -8,6 +8,7 @@ public enum ServiceError {
     UserNotFound,
     BookNotFound,
     OrderNotFound,
-    InsufficientStock
+    InsufficientStock,
+    EmailTaken
 }
 }

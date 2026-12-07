@@ -1,0 +1,90 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  RESOURCE_GROUP: rg-bookstore
+  ACR_NAME: acrbookstore3tsh8
+  APP_NAME: app-bookstore-3tsh8
+  POSTGRES_SERVER: psql-bookstore-3tsh8
+  IMAGE: acrbookstore3tsh8.azurecr.io/bookstore-api
+  DOTNET_VERSION: 10.0.x
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Run tests
+        run: dotnet test Bookstore.Tests/Bookstore.Tests.csproj
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' # PRs only run tests
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write # OIDC login to Azure, no stored Azure password
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push image
+        run: |
+          az acr login --name $ACR_NAME
+          docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
+          docker push --all-tags $IMAGE
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build migrations bundle
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.14
+          dotnet ef migrations bundle --project BookstoreWebApplication1 --output efbundle --self-contained -r linux-x64
+
+      - name: Open database firewall for this runner
+        run: |
+          RUNNER_IP=$(curl -s https://api.ipify.org)
+          az postgres flexible-server firewall-rule create -g $RESOURCE_GROUP -s $POSTGRES_SERVER \
+            -n github-runner-${{ github.run_id }} --start-ip-address $RUNNER_IP --end-ip-address $RUNNER_IP -o none
+
+      - name: Apply migrations
+        run: |
+          ./efbundle --connection "Host=$POSTGRES_SERVER.postgres.database.azure.com;Port=5432;Database=bookstoreDB;Username=bookstoreadmin;Password=${{ secrets.POSTGRES_ADMIN_PASSWORD }};SSL Mode=Require"
+
+      - name: Close database firewall
+        if: always()
+        run: |
+          az postgres flexible-server firewall-rule delete -g $RESOURCE_GROUP -s $POSTGRES_SERVER \
+            -n github-runner-${{ github.run_id }} --yes -o none || true
+
+      - name: Deploy image to App Service
+        run: |
+          az webapp config container set -g $RESOURCE_GROUP -n $APP_NAME -c $IMAGE:${{ github.sha }} -o none
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://$APP_NAME.azurewebsites.net/api/books)
+            echo "attempt $i: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          exit 1

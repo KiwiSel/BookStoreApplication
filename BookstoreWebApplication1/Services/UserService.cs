@@ -42,8 +42,12 @@ public UserService( ApplicationDbContext db, IPasswordHasher<User> passwordHashe
 
         // update user 
         if (!string.IsNullOrWhiteSpace(inputUser.Name)) user.Name = inputUser.Name;
-        if (!string.IsNullOrWhiteSpace(inputUser.Email)) user.Email = inputUser.Email;
-        if (!string.IsNullOrWhiteSpace(inputUser.Password)) user.Password = inputUser.Password;
+        if (!string.IsNullOrWhiteSpace(inputUser.Email) && inputUser.Email != user.Email)
+        {
+            if (await _db.Users.AnyAsync(u => u.Email == inputUser.Email)) return ServiceError.EmailTaken;
+            user.Email = inputUser.Email;
+        }
+        if (!string.IsNullOrWhiteSpace(inputUser.Password)) user.Password = _passwordHasher.HashPassword(user, inputUser.Password);
 
         await _db.SaveChangesAsync();
         return ServiceError.None;
@@ -62,10 +66,11 @@ public UserService( ApplicationDbContext db, IPasswordHasher<User> passwordHashe
 
     public async Task<ServiceError> CreateUser(User user)
     {
+        if (await _db.Users.AnyAsync(u => u.Email == user.Email)) return ServiceError.EmailTaken;
+
         user.Password = _passwordHasher.HashPassword(user, user.Password);
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
-        await _db.SaveChangesAsync(); 
         var basket = new Basket
         {
             UserId = user.Id,

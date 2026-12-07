@@ -1,6 +1,76 @@
-@BookstoreWebApplication1_HostAddress = http://localhost:5124
+# Click "Send Request" above each request (VS Code: install the "REST Client" extension).
+# Switch @host to http://localhost:5124 to test locally.
+@host = https://app-bookstore-3tsh8.azurewebsites.net
+@email = you@example.com
+@password = secret123
 
-GET {{BookstoreWebApplication1_HostAddress}}/weatherforecast/
-Accept: application/json
+### Browse books (no login needed)
+GET {{host}}/api/books
+
+### Register (always creates a Customer)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Your Name",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Login: the token is reused by the requests below
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
 
 ###
+@token = {{login.response.body.token}}
+
+### Who am I (user id + role from the token)
+GET {{host}}/api/auth/test-auth
+Authorization: Bearer {{token}}
+
+### My orders
+GET {{host}}/api/orders
+Authorization: Bearer {{token}}
+
+### My basket (use the id of your basket)
+GET {{host}}/api/baskets/1
+Authorization: Bearer {{token}}
+
+### Add a book to my basket
+PUT {{host}}/api/baskets/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "bookId": 1,
+  "quantity": 1
+}
+
+### Place an order from my basket
+POST {{host}}/api/orders/1
+Authorization: Bearer {{token}}
+
+### Admin only: add a book (format/genre are enum numbers)
+POST {{host}}/api/books
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "The Pragmatic Programmer",
+  "author": "David Thomas, Andrew Hunt",
+  "isbn": "9780135957059",
+  "price": 39.99,
+  "stock": 10,
+  "format": 1,
+  "genre": 4
+}
+
+### Admin only: all users
+GET {{host}}/api/users
+Authorization: Bearer {{token}}

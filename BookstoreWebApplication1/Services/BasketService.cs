@@ -10,8 +10,8 @@ namespace BookstoreWebApplication1.Services;
 public interface IBasketService
 {
     Task<IEnumerable<Basket>> GetAllBaskets(int? userId);
-    Task<Basket?> GetBasket(int basketId);
-    Task<ServiceError> AddBasketItem(int basketId, BasketItem inputBasketItem);
+    Task<Basket?> GetBasket(int basketId, int userId, bool isAdmin);
+    Task<ServiceError> AddBasketItem(int basketId, BasketItem inputBasketItem, int userId);
 }
 
 public class BasketService : IBasketService
@@ -38,18 +38,18 @@ public class BasketService : IBasketService
             .ToListAsync();
     }
 
-    public async Task<Basket?> GetBasket(int basketId)
+    public async Task<Basket?> GetBasket(int basketId, int userId, bool isAdmin)
     {
         var basket = await _db.Baskets
             .Include(ba => ba.BasketItems)
-            .FirstOrDefaultAsync(ba => ba.Id == basketId);
+            .FirstOrDefaultAsync(ba => ba.Id == basketId && (ba.UserId == userId || isAdmin)); //basket either belongs to user or is being fetched by admin
 
         return basket;
     }
 
-    public async Task<ServiceError> AddBasketItem(int basketId, BasketItem inputBasketItem)
+    public async Task<ServiceError> AddBasketItem(int basketId, BasketItem inputBasketItem, int userId)
     {
-        var basket = await _db.Baskets.FindAsync(basketId);
+        var basket = await _db.Baskets.FirstOrDefaultAsync(ba => ba.Id == basketId && ba.UserId == userId);
         if (basket is null) return ServiceError.BasketNotFound;
 
         var basketItem = new BasketItem
