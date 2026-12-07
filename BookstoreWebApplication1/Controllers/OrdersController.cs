@@ -13,6 +13,7 @@ namespace BookstoreWebApplication1.Controllers
     
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class OrdersController : ControllerBase
     {
         private readonly IOrderService _orderService;
@@ -24,13 +25,13 @@ namespace BookstoreWebApplication1.Controllers
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<Order>>> GetAllOrders(int? userId) {
+        if (!User.IsInRole("Admin")) userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value); // customers only see their own orders
         var orders = await _orderService.GetAllOrders(userId);
         if (orders == null) return NotFound();
         return Ok(orders);
         }
 
     [HttpGet("{id}")]
-    [Authorize]
     public async Task<ActionResult<Order>> GetOrder(int id) {
 
         var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
@@ -45,7 +46,8 @@ namespace BookstoreWebApplication1.Controllers
     [HttpPost("{basketId}")]
     public async Task<ActionResult<Order>> CreateOrder(int basketId) {
 
-        var result = await _orderService.CreateOrder(basketId);
+        var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+        var result = await _orderService.CreateOrder(basketId, userId);
         switch (result)
             {
                 case ServiceError.None:
@@ -67,6 +69,7 @@ namespace BookstoreWebApplication1.Controllers
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Order>> DeleteOrder(int id)
         {
             bool deleted = await _orderService.DeleteOrder(id);
@@ -75,6 +78,7 @@ namespace BookstoreWebApplication1.Controllers
         }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Order>> PutOrder(int id, OrderDTO inputOrder) {
         var result = await _orderService.UpdateOrder(id, inputOrder);
         if (result.Equals(ServiceError.OrderNotFound)) return NotFound();
